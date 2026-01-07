@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>Admin Dashboard - Secure Delete</title>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#137fec",
+                        "background-dark": "#101922",
+                        "surface-dark": "#1c2630",
+                    },
+                    fontFamily: { "display": ["Manrope", "sans-serif"] },
+                },
+            },
+        }
+    </script>
+    <style>
+        .modal-blur { backdrop-filter: blur(12px); background: rgba(0,0,0,0.7); }
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body class="bg-background-dark text-white font-display overflow-x-hidden">
+
+    <div class="flex h-full min-h-screen w-full flex-col pb-24">
+        <div class="flex items-center p-4 sticky top-0 z-10 border-b border-[#293038] bg-background-dark">
+            <h2 class="text-lg font-bold">Admin Panel</h2>
+        </div>
+
+        <div class="px-4 pt-6">
+            <div class="p-4 rounded-xl bg-surface-dark border border-[#293038]">
+                <p class="text-[#9dabb9] text-sm">Total Blogs</p>
+                <p id="totalCount" class="text-3xl font-bold text-primary">0</p>
+            </div>
+        </div>
+
+        <div class="px-4 pt-6">
+            <h3 class="text-lg font-bold mb-4">Manage Blogs</h3>
+            <div id="blogsList" class="flex flex-col gap-3">
+                <p class="text-slate-500 animate-pulse">Loading...</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="deleteModal" class="fixed inset-0 z-[100] hidden modal-blur flex items-center justify-center p-4">
+        <div class="bg-surface-dark w-full max-w-sm rounded-2xl p-6 border border-gray-800 shadow-2xl scale-95 transition-transform duration-300">
+            <div id="step1" class="text-center">
+                <span class="material-symbols-outlined text-orange-500 text-5xl mb-3">warning</span>
+                <h3 class="text-xl font-bold mb-2">Are you sure?</h3>
+                <p class="text-slate-400 mb-6 text-sm">Bhai, ye post delete ho jayegi. Pakka?</p>
+                <div class="flex gap-3">
+                    <button onclick="closeModal()" class="flex-1 py-3 text-slate-400 font-bold">Nahi</button>
+                    <button onclick="nextStep()" class="flex-1 py-3 bg-orange-500 text-white rounded-xl font-bold">Haan, Pata Hai</button>
+                </div>
+            </div>
+
+            <div id="step2" class="text-center hidden">
+                <span class="material-symbols-outlined text-red-500 text-5xl mb-3">dangerous</span>
+                <h3 class="text-xl font-bold mb-2">Final Warning!</h3>
+                <p class="text-slate-400 mb-6 text-sm">Last time puch raha hoon. Delete kar doon?</p>
+                <div class="flex gap-3">
+                    <button onclick="closeModal()" class="flex-1 py-3 text-slate-400 font-bold">Cancel</button>
+                    <button id="finalDeleteBtn" class="flex-1 py-3 bg-red-600 text-white rounded-xl font-bold">YES, DELETE!</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        const S_URL = 'https://dstxcwwmamvxicyyiezl.supabase.co';
+        const S_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRzdHhjd3dtYW12eGljeXlpZXpsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjUyODU4NjEsImV4cCI6MjA4MDg2MTg2MX0.n15VIU4ZM_BJlj4sKNjcGq0M_vFgGiLZoNcveOxorg8';
+        const db = supabase.createClient(S_URL, S_KEY);
+
+        let deleteTargetId = null;
+
+        async function fetchBlogs() {
+            const listDiv = document.getElementById('blogsList');
+            const { data, error } = await db.from('blogs').select('*').order('created_at', { ascending: false });
+            if (error) return;
+
+            document.getElementById('totalCount').innerText = data.length;
+            listDiv.innerHTML = data.map(blog => `
+                <div class="flex items-center justify-between p-4 rounded-xl bg-surface-dark border border-gray-800">
+                    <div class="flex-1 overflow-hidden pr-4">
+                        <h4 class="font-bold text-sm truncate">${blog.title}</h4>
+                    </div>
+                    <button onclick="triggerDelete('${blog.id}')" class="size-10 rounded-lg bg-red-500/10 text-red-500 flex items-center justify-center">
+                        <span class="material-symbols-outlined">delete</span>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        // Modal Controls
+        function triggerDelete(id) {
+            deleteTargetId = id;
+            document.getElementById('deleteModal').classList.remove('hidden');
+            document.getElementById('step1').classList.remove('hidden');
+            document.getElementById('step2').classList.add('hidden');
+        }
+
+        function nextStep() {
+            document.getElementById('step1').classList.add('hidden');
+            document.getElementById('step2').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('deleteModal').classList.add('hidden');
+            deleteTargetId = null;
+        }
+
+        document.getElementById('finalDeleteBtn').onclick = async () => {
+            if(!deleteTargetId) return;
+            
+            document.getElementById('finalDeleteBtn').innerText = 'Deleting...';
+            const { error } = await db.from('blogs').delete().eq('id', deleteTargetId);
+
+            if (!error) {
+                closeModal();
+                fetchBlogs();
+            }
+            document.getElementById('finalDeleteBtn').innerText = 'YES, DELETE!';
+        };
+
+        fetchBlogs();
+    </script>
+</body>
+</html>
